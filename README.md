@@ -17,7 +17,7 @@ on Windows, Linux, macOS and Raspberry Pi.
 | File | What it is |
 | --- | --- |
 | `PlayerX_release.zip` | All of the files below in one download |
-| `firmware/playerx.hex` | The firmware (v1.0) |
+| `firmware/playerx.bin` | The firmware (v1.0) |
 | `docs/Player_X_user_manual.pdf` | User manual |
 | `docs/remap_quick_reference.pdf` | Command-line remapping reference |
 | `tools/playerx_config.py` | Configurator (GUI) |
@@ -36,7 +36,7 @@ on Windows, Linux, macOS and Raspberry Pi.
 
 ## Quick start
 
-1. Flash `firmware/playerx.hex` (see [Installing the firmware](#installing-the-firmware)).
+1. Flash `firmware/playerx.bin` (see [Installing the firmware](#installing-the-firmware)).
 2. Install the tools' one dependency and start the configurator:
 
    ```bash
@@ -108,20 +108,14 @@ python3 tools/remap.py --keys                   # list action names
 1. Enter update (DFU) mode: **Book Mode** (hold B1-B8 while plugging in; laying a book across
    them makes it easy) or **Enter DFU** in the configurator. The board shows up as *STM32 BOOTLOADER*
    (USB `0483:df11`).
-2. Flash `firmware/playerx.hex` with your usual tool, for example STM32CubeProgrammer:
+2. Flash `firmware/playerx.bin` with [dfu-util](https://dfu-util.sourceforge.net/):
 
    ```bash
-   STM32_Programmer_CLI -c port=USB1 -w firmware/playerx.hex -v -rst
-   ```
-
-   dfu-util needs a raw binary, so convert first (any `objcopy` works):
-
-   ```bash
-   objcopy -I ihex -O binary firmware/playerx.hex playerx.bin
-   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D playerx.bin
+   dfu-util -d 0483:df11 -a 0 -s 0x08000000:leave -D firmware/playerx.bin
    ```
 
    On Windows, dfu-util needs the WinUSB driver for *STM32 BOOTLOADER* (install it once with Zadig).
+   On Linux, run it with `sudo` or add a udev rule for `0483:df11`.
 3. Unplug and replug. Settings are kept (settings from older versions are converted automatically).
 
 If the board won't start at all, hold the small **X** button while plugging in to reach the bootloader.
