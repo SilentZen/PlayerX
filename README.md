@@ -10,10 +10,13 @@ on Windows, Linux, macOS and Raspberry Pi.
 </p>
 <p align="center"><sub>The real thing (left) and the 3D model (right): Sanwa-style stick, 12 clear 30 mm buttons, purple carbon-look panel.</sub></p>
 
+**[Download everything (PlayerX_release.zip)](https://github.com/SilentZen/PlayerX/raw/main/PlayerX_release.zip)**: firmware, tools and manuals in one file.
+
 ## What's here
 
 | File | What it is |
 | --- | --- |
+| `PlayerX_release.zip` | All of the files below in one download |
 | `firmware/playerx.hex` | The firmware (v1.0) |
 | `docs/Player_X_user_manual.pdf` | User manual |
 | `docs/remap_quick_reference.pdf` | Command-line remapping reference |
