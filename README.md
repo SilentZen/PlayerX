@@ -98,6 +98,10 @@ python3 tools/remap.py --keys                   # list action names
 
 ## Installing the firmware
 
+> **First install:** a board still running its original Pimoroni firmware has no Book Mode.
+> Hold the small **X** button on the board while plugging in the USB cable to enter the bootloader,
+> then flash as in step 2. Every update after that can use Book Mode.
+
 1. Enter update (DFU) mode: **Book Mode** (hold B1-B8 while plugging in; laying a book across
    them makes it easy) or **Enter DFU** in the configurator. The board shows up as *STM32 BOOTLOADER*
    (USB `0483:df11`).
