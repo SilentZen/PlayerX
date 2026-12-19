@@ -17,7 +17,7 @@ on Windows, Linux, macOS and Raspberry Pi.
 | File | What it is |
 | --- | --- |
 | `PlayerX_release.zip` | All of the files below in one download |
-| `firmware/playerx.bin` | The firmware (v1.0) |
+| `firmware/playerx.bin` | The firmware (v1.1) |
 | `docs/Player_X_user_manual.pdf` | User manual |
 | `docs/remap_quick_reference.pdf` | Command-line remapping reference |
 | `tools/playerx_config.py` | Configurator (GUI) |
@@ -25,11 +25,19 @@ on Windows, Linux, macOS and Raspberry Pi.
 | `tools/serial_term.py` | Serial console to the board |
 | `tools/playerx.py` | Python module the tools use; import it in your own scripts |
 
+## What's new in v1.1
+
+- **Nintendo Switch fixed**: the original Switch now accepts the stick in Switch mode.
+- **Own LEDs for Xbox and Switch modes**, set up from the configurator's new **LEDs for** choice.
+- **Xbox and Switch colour profiles**: A green, B red, X blue, Y yellow, following each console's letters.
+- **Gentler start-up**: the mode flash runs at about 10% brightness. In Xbox and Switch modes only
+  B1-B4 light, red until the console connects, then green.
+
 ## Features
 
 - **Four USB modes**, chosen by holding a button while plugging in: PlayerX (keyboard + joystick, fully remappable), Gamepad, Xbox 360 (XInput) and Nintendo Switch.
 - **Remap all 16 inputs** (stick + 12 buttons) to keys, gamepad buttons, volume or Alt layers, stored on the board.
-- **Lit buttons** in *Plasma buttons* (groups of 4 LEDs): idle and pressed colours per button, six colour profiles, a setup wizard, 1 to 32 Plasma buttons.
+- **Lit buttons** in *Plasma buttons* (groups of 4 LEDs): idle and pressed colours per button, eight colour profiles, a setup wizard, 1 to 32 Plasma buttons, and separate LEDs for Xbox and Switch modes.
 - **PC lighting effects** from Pimoroni Plasma scripts or LEDSpicer.
 - **Fight-stick options**: SOCD handling, instant debounce, NKRO keyboard.
 - **Safe updates**: Book Mode enters the bootloader without touching the firmware.
@@ -56,11 +64,12 @@ Hold a button while plugging in the USB cable; the buttons flash to confirm.
 | --- | --- | --- | --- |
 | Nothing, or B1 | PlayerX | pink x2 | PC, Mac, Pi, emulators; fully remappable |
 | B2 | Gamepad | blue x3 | Games that want a plain USB gamepad |
-| B3 | Xbox | green x4 | Windows games that only support Xbox pads |
-| B4 | Switch | red x5 | Nintendo Switch |
+| B3 | Xbox | green x4 (B1-B4) | Windows games that only support Xbox pads |
+| B4 | Switch | red x5 (B1-B4) | Nintendo Switch |
 | B1 to B8 together | Book Mode (firmware update) | 1UP blue | Installing new firmware |
 
-The default mode (nothing held) can be changed in the configurator. Buttons are named as printed
+In Xbox and Switch modes B1-B4 then stay red until the console or PC connects, turn green for a
+second, and your own colours come on. The default mode (nothing held) can be changed in the configurator. Buttons are named as printed
 on the board: **B1-B8**, **ENT**, **ESC**, **1UP**, **COIN**.
 
 ## Configurator
@@ -80,10 +89,15 @@ on the board: **B1-B8**, **ENT**, **ESC**, **1UP**, **COIN**.
 2. Run the **LED setup wizard** once: it lights one Plasma button at a time and you press the button it's under.
 3. Pick a **colour profile**, or click any swatch to change a colour, then **Save to flash**.
 
+**Xbox and Switch modes can have their own LEDs.** Set **LEDs for** to *Xbox mode* or *Switch mode*,
+change the colours (profiles **7 Xbox** and **8 Switch** match each console's button letters), then
+**Save to flash**. **Use main LEDs** puts a mode back to the shared colours. Until you change it, a mode
+uses the main LEDs.
+
 Builds with lit buttons instead of a stick can light UP, DOWN, LEFT and RIGHT too.
 *PC LED effects* sets how Plasma / LEDSpicer effects mix in: Mixed, Full or Off.
 
-![The six built-in colour profiles](docs/images/colour_profiles.jpg)
+![Six of the built-in colour profiles](docs/images/colour_profiles.jpg)
 
 ## Remapping from the command line
 

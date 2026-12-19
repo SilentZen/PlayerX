@@ -73,7 +73,7 @@ COL = {
     "ice": (140, 190, 255), "lightblue": (40, 120, 255), "deeppurple": (60, 0, 255),
     "white": (255, 180, 120), "silver": (60, 45, 30),
 }
-PROFILE_COUNT = 6
+PROFILE_COUNT = 8
 
 # APA102 green/blue are much stronger than red, so LED values and screen colours
 # differ (LED warm white 255,180,120 would paint peach). Swatches show what the LED
@@ -118,6 +118,25 @@ def _profile(name, eight):
     return {"name": name, "idle": idle, "press": press}
 
 
+OFF = [0, 0, 0]
+
+
+def _console_profile(name, lit):
+    """Console colours: only the buttons in 'lit' (input index -> LED colour) light,
+    shown white while pressed; every other button and the base colour stay off."""
+    idle = [list(lit.get(i, OFF)) for i in range(16)]
+    press = [[255, 255, 255] if i in lit else list(OFF) for i in range(16)]
+    return {"name": name, "idle": idle, "press": press, "base": list(OFF)}
+
+
+# Input order: B1-B8 = 0-7, ENT 8, ESC 9, 1UP 10, COIN 11, then stick directions.
+# Xbox mode: B1 A, B2 B, B3 X, B4 Y, ESC Guide.
+XBOX_COLOURS = {0: (0, 255, 0), 1: (255, 0, 0), 2: (0, 80, 255), 3: (255, 200, 0), 9: (255, 255, 255)}
+# Switch mode: B1 B, B2 A, B3 Y, B4 X, ESC Home. Same colour per letter as Xbox
+# (A green, B red, X blue, Y yellow), so the colours follow the Switch letters.
+SWITCH_COLOURS = {0: (255, 0, 0), 1: (0, 255, 0), 2: (255, 200, 0), 3: (0, 80, 255), 9: (255, 255, 255)}
+
+
 def default_profiles():
     return [
         _profile("Rainbow", ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "hotpink"]),
@@ -126,6 +145,8 @@ def default_profiles():
         _profile("Xbox match", ["green", "red", "blue", "yellow", "white", "white", "silver", "silver"]),
         _profile("Fire and ice", ["ice", "lightblue", "blue", "deeppurple", "yellow", "orange", "red", "deepred"]),
         _profile("Classic white", ["white"] * 8),
+        _console_profile("Xbox", XBOX_COLOURS),
+        _console_profile("Switch", SWITCH_COLOURS),
     ]
 
 
@@ -141,7 +162,8 @@ def load_profiles():
         with open(profile_path(), "r", encoding="utf-8") as f:
             data = json.load(f)["profiles"]
         good = [p for p in data if len(p.get("idle", [])) in (12, 16) and len(p.get("press", [])) in (12, 16)]
-        if len(good) == PROFILE_COUNT:
+        if 1 <= len(good) <= PROFILE_COUNT:
+            good += default_profiles()[len(good):]   # older files: add the newer built-in profiles
             for p in good:                       # older files: 12 buttons, add the stick directions
                 while len(p["idle"]) < 16:
                     p["idle"].append([v // 2 for v in COL["white"]])
@@ -790,7 +812,22 @@ class App(tk.Tk):
         sw.bind("<Button-1>", pick)
         return sw
 
+    LEDMODE_KEYS = ["main", "xbox", "switch"]
+    LEDMODE_LABELS = ["PlayerX & Gamepad (main LEDs)", "Xbox mode", "Switch mode"]
+
     def _build_led_tab(self, tab, pad):
+        sel = ttk.Frame(tab)
+        sel.pack(fill="x", **pad)
+        ttk.Label(sel, text="LEDs for").pack(side="left", padx=4)
+        self.ledmode_box = ttk.Combobox(sel, state="readonly", width=30, values=self.LEDMODE_LABELS)
+        self.ledmode_box.current(0)
+        self.ledmode_box.pack(side="left", padx=2)
+        self.ledmode_box.bind("<<ComboboxSelected>>", lambda e: self.set_ledmode())
+        ttk.Button(sel, text="Use main LEDs", command=self.ledmode_shared).pack(side="left", padx=4)
+        self.ledmode_lbl = ttk.Label(sel, text="", foreground=C_MUTED)
+        self.ledmode_lbl.pack(side="left", padx=6)
+        self.show_ledmode("main", None)
+
         top = ttk.Frame(tab)
         top.pack(fill="x", **pad)
         ttk.Label(top, text="Base colour").pack(side="left", padx=4)
@@ -844,7 +881,7 @@ class App(tk.Tk):
         ttk.Button(prof, text="Reset profiles", command=self.reset_profiles).pack(side="left", padx=4)
         self.refresh_profile_box(0)
 
-        grid = ttk.LabelFrame(tab, text="Input -> LED map (works in every mode)")
+        grid = ttk.LabelFrame(tab, text="Input -> LED map")
         grid.pack(fill="both", expand=True, **pad)
         heads = ["", "Input", "Plasma button", "Idle", "Pressed", ""]
         for half in range(2):                    # two columns of 8: B1-B8 | ENT..COIN, stick
@@ -1040,6 +1077,11 @@ class App(tk.Tk):
             self.set_swatch(row["idle"], p["idle"][i])
             self.set_swatch(row["press"], p["press"][i])
         self.write_log("Colour profile '%s' loaded." % p["name"])
+        if "base" in p:                          # profiles that also set the base colour
+            self.base_sw.rgb = list(p["base"])
+            self.base_sw.configure(bg=swatch_hex(p["base"]))
+            if self.board.is_open:
+                self.simple("led %d %d %d" % tuple(p["base"]))
         if self.board.is_open:
             self.apply_lmap()
 
@@ -1050,6 +1092,8 @@ class App(tk.Tk):
             return
         p["idle"] = [list(r["idle"].rgb) for r in self.led_rows]
         p["press"] = [list(r["press"].rgb) for r in self.led_rows]
+        if "base" in p:
+            p["base"] = list(self.base_sw.rgb)
         self.store_profiles("Saved colours to profile '%s'." % p["name"])
 
     def rename_profile(self):
@@ -1062,7 +1106,7 @@ class App(tk.Tk):
             self.store_profiles("Renamed profile %d to '%s'." % (i + 1, self.profiles[i]["name"]))
 
     def reset_profiles(self):
-        if messagebox.askyesno(APP_TITLE, "Replace all 6 profiles with the built-in colour sets?"):
+        if messagebox.askyesno(APP_TITLE, "Replace all %d profiles with the built-in colour sets?" % PROFILE_COUNT):
             self.profiles = default_profiles()
             self.refresh_profile_box(0)
             self.store_profiles("Profiles reset to the built-in colour sets.")
@@ -1086,6 +1130,58 @@ class App(tk.Tk):
             row[key].rgb = list(rgb)
             row[key].configure(bg=swatch_hex(rgb))
         row["sent"] = list(vals)
+
+    # ---------- own LEDs for Xbox / Switch ----------
+    def show_ledmode(self, key, state):
+        if key == "main":
+            text = "Xbox and Switch use these unless they have their own"
+        elif state == "own LEDs":
+            text = "%s has its own LEDs. Save to flash keeps them" % key.capitalize()
+        else:
+            text = "%s uses the main LEDs until you change something here" % key.capitalize()
+        self.ledmode_lbl.configure(text=text)
+
+    def parse_ledmode(self, reply):
+        m = re.search(r"ledmode (main|xbox|switch)(?: \((own LEDs|same as main)\))?", reply or "")
+        if not m:
+            return False
+        self.ledmode_box.current(self.LEDMODE_KEYS.index(m.group(1)))
+        self.show_ledmode(m.group(1), m.group(2))
+        m = re.search(r"led (\d+) (\d+) (\d+)", reply)
+        if m:
+            rgb = [int(x) for x in m.groups()]
+            self.base_sw.rgb = rgb
+            self.base_sw.configure(bg=swatch_hex(rgb))
+        m = re.search(r"bright (\d+)", reply)
+        if m:
+            self.bright.set(int(m.group(1)))
+        return True
+
+    def set_ledmode(self):
+        key = self.LEDMODE_KEYS[self.ledmode_box.current()]
+        if not self.board.is_open:
+            self.ledmode_box.current(0)
+            self.show_ledmode("main", None)
+            self.need_conn()
+            return
+        if self.parse_ledmode(self.run("ledmode " + key)):
+            self.read_lmap()
+            self.write_log("Editing the LEDs for %s. Changes show on the stick now; Save to flash keeps them."
+                           % self.LEDMODE_LABELS[self.LEDMODE_KEYS.index(key)])
+        else:
+            self.ledmode_box.current(0)
+            self.write_log("This firmware has no per-mode LEDs (update to v1.1 or later).")
+
+    def ledmode_shared(self):
+        key = self.LEDMODE_KEYS[self.ledmode_box.current()]
+        if key == "main":
+            self.write_log("Pick Xbox mode or Switch mode first.")
+            return
+        if not self.need_conn():
+            return
+        if self.parse_ledmode(self.run("ledmode %s shared" % key)):
+            self.read_lmap()
+            self.write_log("%s now uses the main LEDs (Save to flash keeps it)." % key.capitalize())
 
     def read_lmap(self):
         if not self.need_conn():
@@ -1238,7 +1334,7 @@ class App(tk.Tk):
         ver = self.board.cmd("v")
         info = self.board.cmd("info")
         fw = re.search(r"fw (\S+ \([^)]*\))", info)
-        m = re.search(r"mode (\w+)", info)
+        m = re.search(r"\bmode (\w+)", info)
         self.status.configure(text="%s  -  %s mode  -  fw %s" % (port, m.group(1) if m else "?", fw.group(1) if fw else "?"),
                               foreground=C_OK)
         self.write_log("Connected to %s: %s / %s" % (port, ver, info))
@@ -1265,8 +1361,11 @@ class App(tk.Tk):
         m = re.search(r"keys (nkro|6kro)", info)
         if m:
             self.nkro_box.current(0 if m.group(1) == "nkro" else 1)
+        m = re.search(r"ledmode (main|xbox|switch)", info)
+        if m:
+            self.parse_ledmode(self.run("ledmode") if m.group(1) != "main" else "ledmode main")
         self.update_mode_info(info)
-        m = re.search(r"mode (\w+)", info)
+        m = re.search(r"\bmode (\w+)", info)
         if m and m.group(1).lower() in self.MODE_KEYS:
             self.mode_box.current(self.MODE_KEYS.index(m.group(1).lower()))
         if "mode PlayerX" not in info:
@@ -1365,7 +1464,7 @@ class App(tk.Tk):
     MODE_KEYS = ["playerx", "gamepad", "xbox", "switch"]
 
     def update_mode_info(self, info):
-        cur = re.search(r"mode (\w+)", info or "")
+        cur = re.search(r"\bmode (\w+)", info or "")
         dflt = re.search(r"default (\w+)", info or "")
         self.mode_info.configure(text="now: %s   default (nothing held): %s" % (
             cur.group(1) if cur else "?", dflt.group(1) if dflt else "?"))
